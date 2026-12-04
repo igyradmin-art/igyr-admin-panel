@@ -27,6 +27,8 @@ except ImportError:
     psutil = None
     PSUTIL_AVAILABLE = False
 
+PUBLIC_SITE_URL = os.environ.get("PUBLIC_SITE_URL", "https://igyr.co.in").rstrip('/')
+
 app = Flask(__name__, static_folder='.', static_url_path='')
 CORS(app, resources={r"/*": {"origins": "*"}})
 
@@ -175,9 +177,9 @@ def send_push_notification_to_all(title, body, url="/search-result.html"):
         failure_count = 0
         invalid_tokens = []
 
-        full_url = url if str(url).startswith("http") else f"https://igyr-india-get-your-result.onrender.com{url}"
-        icon_url = "https://igyr-india-get-your-result.onrender.com/favicon-192x192.png"
-        badge_url = "https://igyr-india-get-your-result.onrender.com/favicon-96x96.png"
+        full_url = url if str(url).startswith("http") else f"{PUBLIC_SITE_URL}{url}"
+        icon_url = f"{PUBLIC_SITE_URL}/favicon-192x192.png"
+        badge_url = f"{PUBLIC_SITE_URL}/favicon-96x96.png"
 
         chunk_size = 500
         for i in range(0, len(tokens), chunk_size):
@@ -316,7 +318,7 @@ def build_whatsapp_automated_response(query_text, sender_name=""):
             title = r.get("title") or r.get("name") or "Examination"
             inst = r.get("instituteName") or r.get("institute_name") or ""
             lines.append(f"{idx}. {title}" + (f" ({inst})" if inst else ""))
-        lines.append("\nVisit https://igyr-india-get-your-result.onrender.com/search-result.html to view full marks.")
+        lines.append(f"\nVisit {PUBLIC_SITE_URL}/search-result.html to view full marks.")
         return "\n".join(lines)
 
     if "scheme" in q_lower:
@@ -326,14 +328,14 @@ def build_whatsapp_automated_response(query_text, sender_name=""):
         lines = ["*Active Education Schemes & Scholarships:*"]
         for idx, s in enumerate(schemes, 1):
             lines.append(f"{idx}. {s.get('name') or s.get('title')}")
-        lines.append("\nView scheme details: https://igyr-india-get-your-result.onrender.com/schemes.html")
+        lines.append(f"\nView scheme details: {PUBLIC_SITE_URL}/schemes.html")
         return "\n".join(lines)
 
     if "institute" in q_lower or "school" in q_lower or "college" in q_lower:
         inst_count = institutes_col.count_documents({})
         return (
             f"IGYR is connected to over *{inst_count} verified institutions* across India.\n"
-            "Browse affiliated boards: https://igyr-india-get-your-result.onrender.com/"
+            f"Browse affiliated boards: {PUBLIC_SITE_URL}/"
         )
 
     # Match by student roll or registration
@@ -345,7 +347,7 @@ def build_whatsapp_automated_response(query_text, sender_name=""):
             f"Roll No: {res.get('rollNo', q)}\n"
             f"Class / Course: {res.get('class', 'N/A')}\n"
             f"Marks Status: {res.get('status', 'Published')}\n\n"
-            f"View verified marksheet: https://igyr-india-get-your-result.onrender.com/result.html?roll={q}"
+            f"View verified marksheet: {PUBLIC_SITE_URL}/result.html?roll={q}"
         )
 
     cfg = get_whatsapp_config()
@@ -964,7 +966,7 @@ def api_get_whatsapp_config():
 
     return jsonify({
         "success": True,
-        "webhook_url": "https://igyr-india-get-your-result.onrender.com/api/whatsapp/webhook",
+        "webhook_url": f"{PUBLIC_SITE_URL}/api/whatsapp/webhook",
         "verify_token": verify_token_val,
         "phone_number_id": phone_number_id_val,
         "is_token_set": bool(raw_token),
