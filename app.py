@@ -28,9 +28,40 @@ except ImportError:
     PSUTIL_AVAILABLE = False
 
 PUBLIC_SITE_URL = os.environ.get("PUBLIC_SITE_URL", "https://igyr.co.in").rstrip('/')
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "cutiee")
+ADMIN_AUTH_TOKEN = os.environ.get("ADMIN_AUTH_TOKEN", "igyr_super_secret_auth_token_8829")
+INST_AUTH_TOKEN = os.environ.get("INST_AUTH_TOKEN", "igyr_inst_secret_auth_token_7731")
+
+BLOCKED_STATIC_EXTENSIONS = (
+    '.py', '.pyc', '.pyo', '.pyd', '.yaml', '.yml', '.md', '.env',
+    '.json', '.txt', '.log', '.bak', '.sql', '.sh', '.ini', '.cfg',
+    '.toml', '.key', '.pem', '.crt', '.lock'
+)
+BLOCKED_STATIC_BASENAMES = {'procfile', 'dockerfile', 'makefile', 'readme', 'license'}
 
 app = Flask(__name__, static_folder='.', static_url_path='')
 CORS(app, resources={r"/*": {"origins": "*"}})
+
+@app.before_request
+def block_sensitive_static_files():
+    """Prevent Flask static_folder='.' from serving backend code, configs, or secret files."""
+    raw_path = urllib.parse.unquote(request.path or '')
+    norm_path = raw_path.strip().lower()
+    if not norm_path or norm_path == '/':
+        return None
+    if norm_path.startswith('/api/'):
+        return None
+
+    clean_path = norm_path.rstrip('/')
+    segments = [seg for seg in clean_path.split('/') if seg]
+    if any(seg.startswith('.') and seg != '.well-known' for seg in segments):
+        return make_response('Not Found', 404)
+
+    basename = segments[-1] if segments else ''
+    if basename in BLOCKED_STATIC_BASENAMES or clean_path.endswith(BLOCKED_STATIC_EXTENSIONS):
+        return make_response('Not Found', 404)
+    return None
 
 # Server start time for uptime
 SERVER_START_TIME = time.time()
@@ -359,7 +390,7 @@ def verify_token():
     if not auth_header or not auth_header.startswith('Bearer '):
         return False
     token = auth_header.split(' ')[1]
-    return token in ["igyr_super_secret_auth_token_8829", "igyr_inst_secret_auth_token_7731"]
+    return token in [ADMIN_AUTH_TOKEN, INST_AUTH_TOKEN]
 
 # Sync Cache
 _sync_cache = None
@@ -558,8 +589,8 @@ def admin_login():
         pass
 
     data = request.json or {}
-    if data.get('username') == 'admin' and data.get('password') == 'cutiee':
-        return jsonify({"success": True, "token": "igyr_super_secret_auth_token_8829"}), 200
+    if data.get('username') == ADMIN_USERNAME and data.get('password') == ADMIN_PASSWORD:
+        return jsonify({"success": True, "token": ADMIN_AUTH_TOKEN}), 200
     return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
 @app.route('/api/admin/login-status', methods=['GET'])
@@ -580,7 +611,7 @@ def institute_login():
     password = data.get('password')
     inst = institutes_col.find_one({"id": inst_id, "password": password})
     if inst:
-        return jsonify({"success": True, "token": "igyr_inst_secret_auth_token_7731"}), 200
+        return jsonify({"success": True, "token": INST_AUTH_TOKEN}), 200
     return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
 

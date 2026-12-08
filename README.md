@@ -5,9 +5,7 @@ This folder contains the **dedicated Admin Operations Server** that runs indepen
 ---
 
 ## 🔑 Admin Login Credentials
-* **Username:** `admin`
-* **Password:** `cutiee`
-* **Token:** `igyr_super_secret_auth_token_8829`
+Configure via Render Environment Variables (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_AUTH_TOKEN`, `INST_AUTH_TOKEN`). Never commit live secrets to README files.
 
 ---
 
@@ -35,5 +33,6 @@ Default URL: `http://localhost:5007/`
 * **Start Command:** `gunicorn app:app`
 * **Health Check Path:** `/health`
 * **Environment Variables:**
-  * `MONGO_URI` = `mongodb+srv://auradispatch2026_db_user:611LdmEjTS7WeqKW@cluster0.z9xcllt.mongodb.net/?appName=Cluster0`
+  * `MONGO_URI` = `<set in Render Dashboard>`
+  * `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_AUTH_TOKEN`, `INST_AUTH_TOKEN` = `<set in Render Dashboard>`
   * `PYTHON_VERSION` = `3.9.16`
