@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     sessionStorage.setItem('admin_token', data.token);
                     window.location.href = 'admin-dashboard.html';
                 } else {
-                    alert('Invalid credentials');
+                    alert(data.message || 'Invalid credentials');
                 }
             })
             .catch(err => {
@@ -407,11 +407,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const allResults = getResults();
             const insts = getInstitutes();
             
+            // Auto-heal any results that might have been mistakenly set to DRAFT by previous notice removal
+            allResults.forEach(r => {
+                if (r.hideNotice && r.status === 'DRAFT') {
+                    r.status = 'PUBLISHED';
+                }
+            });
+
             const seen = new Set();
             const publishedExams = [];
             
             allResults.forEach(r => {
-                if (r.status === 'PUBLISHED') {
+                if (r.status === 'PUBLISHED' && !r.hideNotice) {
                     let key = r.instId + '|||' + r.exam;
                     if (!seen.has(key)) {
                         seen.add(key);
@@ -429,15 +436,15 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             
             if (publishedExams.length === 0) {
-                autoNoticeList.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#777;">No automatic result notices currently published.</td></tr>';
+                autoNoticeList.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#777; padding:15px;">No automatic result notices currently active on public board.</td></tr>';
             } else {
                 publishedExams.forEach(pe => {
                     let tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td>${pe.instName} <br><small style="color:#888;">(${pe.instId})</small></td>
-                        <td>${pe.exam}</td>
+                        <td><strong>${pe.exam}</strong> <span style="font-size:10px; background:#dcfce7; color:#166534; padding:2px 6px; border-radius:4px; font-weight:700;">PUBLISHED</span></td>
                         <td>
-                            <button class="btn btn-outline" style="color: #e55039; border-color: #e55039; padding: 2px 10px; font-size: 0.8rem;" onclick="deleteAutoNotice('${pe.instId}', '${pe.exam}')">Delete Notice</button>
+                            <button class="btn btn-outline" style="color: #e55039; border-color: #e55039; padding: 2px 10px; font-size: 0.8rem;" onclick="deleteAutoNotice('${pe.instId}', '${pe.exam.replace(/'/g, "\\'")}')">Remove Notice</button>
                         </td>
                     `;
                     autoNoticeList.appendChild(tr);
@@ -446,23 +453,40 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         
         window.deleteAutoNotice = function(instId, examName) {
-            if (confirm(`Are you sure you want to delete the notice for '${examName}'? (This will unpublish the result)`)) {
+            if (confirm(`Are you sure you want to remove the notice for '${examName}'?\n\nOnly the automated notice will be removed from all notice boards. The result will remain PUBLISHED and accessible to students until the institute logs in and moves it to Drafts.`)) {
                 let allResults = getResults();
                 let updated = false;
                 allResults.forEach(r => {
                     if (r.instId === instId && r.exam === examName) {
-                        r.status = 'DRAFT'; // unpublish it to remove the notice
+                        r.hideNotice = true;
+                        r.status = 'PUBLISHED'; // STRICT GUARANTEE: Never unpublish results!
                         updated = true;
                     }
                 });
                 if (updated) {
-                    saveResults(allResults);
+                    if (typeof persistLocalCache === 'function') persistLocalCache();
                     renderAutoNotices();
                     
-                    // Also trigger the geographical scan again since a result was unpublished
-                    if(typeof window.renderGeoTable === 'function') window.renderGeoTable();
-                    
-                    alert("Automatic Result Notice deleted successfully!");
+                    // Call dedicated server endpoint to hide only the notice while keeping results PUBLISHED
+                    fetch(API_BASE + '/admin/dismiss-auto-notice', {
+                        method: 'POST',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify({ instId: instId, exam: examName })
+                    })
+                    .then(res => {
+                        if (!res.ok) throw new Error('Dismiss API returned ' + res.status);
+                        return res.json();
+                    })
+                    .then(data => {
+                        console.log("Auto-notice dismissed successfully:", data);
+                        if (typeof syncWithServer === 'function') syncWithServer(true);
+                    })
+                    .catch(err => {
+                        console.warn("Backend notice dismiss fallback:", err);
+                        if (typeof saveResults === 'function') saveResults(allResults);
+                    });
+
+                    alert("Automated Result Notice removed from all public notice boards!\n\nThe student results remain published and accessible.");
                 }
             }
         };

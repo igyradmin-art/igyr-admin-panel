@@ -98,17 +98,30 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        iSelect.addEventListener('change', () => {
-            eSelect.innerHTML = '<option value="">Select Exam</option>';
-            const results = getResults().filter(r => r.instId === iSelect.value && r.status === 'PUBLISHED');
-            // Get unique exams
+        function populateExamsForInstitute(instSel, examSel) {
+            if (!instSel || !examSel) return;
+            const prevExam = examSel.value;
+            examSel.innerHTML = '<option value="">Select Exam</option>';
+            if (!instSel.value) return;
+            const results = getResults().filter(r => r.instId === instSel.value && r.status === 'PUBLISHED');
             const uniqueExams = [...new Set(results.map(item => item.exam))];
             uniqueExams.forEach(exam => {
                 let opt = document.createElement('option');
                 opt.value = exam;
                 opt.textContent = exam;
-                eSelect.appendChild(opt);
+                if (exam === prevExam) opt.selected = true;
+                examSel.appendChild(opt);
             });
+        }
+
+        iSelect.addEventListener('change', () => {
+            populateExamsForInstitute(iSelect, eSelect);
+        });
+
+        window.addEventListener('igyr_data_updated', () => {
+            if (iSelect && iSelect.value) {
+                populateExamsForInstitute(iSelect, eSelect);
+            }
         });
     });
 
@@ -513,7 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tickerWrap = document.getElementById('top-ticker-wrap');
         const tickerContent = document.getElementById('top-ticker-content');
         
-        const publishedResults = getResults().filter(r => r.status === 'PUBLISHED');
+        const publishedResults = getResults().filter(r => r.status === 'PUBLISHED' && !r.hideNotice);
         const institutes = getInstitutes();
         const globalNotices = typeof getNotices === "function" ? getNotices() : [];
         

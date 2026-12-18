@@ -36,7 +36,7 @@ window.DEFAULT_TERMS_CONDITIONS = `INDIA GET YOUR RESULT (IGYR) - TERMS & CONDIT
 Last Updated: October 2026
 
 1. Acceptance of Terms
-By accessing or using India Get Your Result (https://igyr-india-get-your-result.onrender.com/), educational institutions, administrators, students, and parents agree to be bound by these Terms and Conditions.
+By accessing or using India Get Your Result (https://igyr.co.in/), educational institutions, administrators, students, and parents agree to be bound by these Terms and Conditions.
 
 2. Purpose of the Platform
 IGYR provides a digital infrastructure allowing registered schools, colleges, and coaching institutions across India to digitally publish, archive, and verify examination results, tabulation registers, and student credentials.
@@ -222,6 +222,28 @@ function saveInstitutes(institutes) {
     }).catch(e => { 
         console.error("DB Save Error:", e); 
         alert("Security Error: Please log out and log back in to refresh your security token!"); 
+    });
+}
+
+function saveInstituteSettings(instId, settingsPayload) {
+    const idx = (window.IGYR_DB.institutes || []).findIndex(i => i.id === instId);
+    if (idx !== -1) {
+        if (settingsPayload.removeLogo) delete window.IGYR_DB.institutes[idx].logo;
+        else if (settingsPayload.logo !== undefined) window.IGYR_DB.institutes[idx].logo = settingsPayload.logo;
+        if (settingsPayload.removeSignature) delete window.IGYR_DB.institutes[idx].signature;
+        else if (settingsPayload.signature !== undefined) window.IGYR_DB.institutes[idx].signature = settingsPayload.signature;
+        persistLocalCache();
+    }
+    return fetch(API_BASE + '/institute/settings', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(Object.assign({ instId }, settingsPayload))
+    }).then(res => {
+        if (!res.ok) throw new Error("Server rejected save: " + res.statusText);
+        return res.json();
+    }).catch(e => {
+        console.error("Institute Settings Save Error:", e);
+        alert("Security Error: Please log out and log back in to refresh your security token!");
     });
 }
 
