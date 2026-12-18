@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         
         window.deleteAutoNotice = function(instId, examName) {
-            if (confirm(`Remove the public notice for '${examName}'?\n\nIMPORTANT: The student examination results will REMAIN 100% SECURELY PUBLISHED and searchable for students in the system. Only the notice announcement will be removed from the public notice board.`)) {
+            if (confirm(`Are you sure you want to remove the notice for '${examName}'?\n\nOnly the automated notice will be removed from all notice boards. The result will remain PUBLISHED and accessible to students until the institute logs in and moves it to Drafts.`)) {
                 let allResults = getResults();
                 let updated = false;
                 allResults.forEach(r => {
@@ -467,22 +467,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (typeof persistLocalCache === 'function') persistLocalCache();
                     renderAutoNotices();
                     
-                    // Call dedicated server endpoint to update MongoDB safely without modifying or deleting results
+                    // Call dedicated server endpoint to hide only the notice while keeping results PUBLISHED
                     fetch(API_BASE + '/admin/dismiss-auto-notice', {
                         method: 'POST',
                         headers: getAuthHeaders(),
                         body: JSON.stringify({ instId: instId, exam: examName })
                     })
-                    .then(res => res.json())
+                    .then(res => {
+                        if (!res.ok) throw new Error('Dismiss API returned ' + res.status);
+                        return res.json();
+                    })
                     .then(data => {
                         console.log("Auto-notice dismissed successfully:", data);
+                        if (typeof syncWithServer === 'function') syncWithServer(true);
                     })
                     .catch(err => {
                         console.warn("Backend notice dismiss fallback:", err);
                         if (typeof saveResults === 'function') saveResults(allResults);
                     });
 
-                    alert("Automatic Result Notice removed from the public notice board successfully!\n\nThe examination results remain safely published and accessible to students.");
+                    alert("Automated Result Notice removed from all public notice boards!\n\nThe student results remain published and accessible.");
                 }
             }
         };

@@ -513,7 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tickerWrap = document.getElementById('top-ticker-wrap');
         const tickerContent = document.getElementById('top-ticker-content');
         
-        const publishedResults = getResults().filter(r => r.status === 'PUBLISHED');
+        const publishedResults = getResults().filter(r => r.status === 'PUBLISHED' && !r.hideNotice);
         const institutes = getInstitutes();
         const globalNotices = typeof getNotices === "function" ? getNotices() : [];
         
